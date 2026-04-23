@@ -45,7 +45,7 @@ services:
     environment:
       JUPYTERHUB_CRYPT_KEY: ${JUPYTERHUB_CRYPT_KEY}
       JUPYTERHUB_DATA_DIR: /home/jupyter/data
-    restart: unless-stopped
+    restart: unless-stopped  
 
   # ----------------------------
   # Metabase
@@ -85,3 +85,28 @@ services:
     volumes:
       - ./grafana_data:/var/lib/grafana
     restart: unless-stopped
+  # ----------------------------
+  # AIRFLOW
+  # ----------------------------
+  airflow:
+    image: apache/airflow:2.8.3-python3.11
+    container_name: airflow
+    depends_on:
+      - db
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW__FERNET_KEY}
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./logs:/opt/airflow/logs
+      - ./plugins:/opt/airflow/plugins
+    ports:
+      - "8080:8080"
+    command: >
+      bash -c "airflow db init &&
+               airflow users create --username admin --firstname Admin --lastname User --role Admin --email admin@example.com --password ${AIRFLOW_ADMIN_PASSWORD} &&
+               airflow webserver & airflow scheduler"
+    restart: unless-stopped    
